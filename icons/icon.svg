@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#6b0f1a"/>
+      <stop offset="100%" stop-color="#1d0308"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0a8"/>
+      <stop offset="45%" stop-color="#f2be42"/>
+      <stop offset="100%" stop-color="#b57614"/>
+    </linearGradient>
+    <linearGradient id="hub" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ff6b57"/>
+      <stop offset="100%" stop-color="#b71525"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded background -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- Outer golden rim -->
+  <circle cx="256" cy="264" r="196" fill="url(#gold)"/>
+  <circle cx="256" cy="264" r="176" fill="#2a050b"/>
+
+  <!-- 8 colorful festive slices -->
+  <g transform="translate(256, 264)">
+    <path d="M0,0 L0,-172 A172,172 0 0,1 121.6,-121.6 Z" fill="#d92038"/>
+    <path d="M0,0 L121.6,-121.6 A172,172 0 0,1 172,0 Z" fill="#f7b731"/>
+    <path d="M0,0 L172,0 A172,172 0 0,1 121.6,121.6 Z" fill="#9b1b30"/>
+    <path d="M0,0 L121.6,121.6 A172,172 0 0,1 0,172 Z" fill="#fa8231"/>
+    <path d="M0,0 L0,172 A172,172 0 0,1 -121.6,121.6 Z" fill="#d92038"/>
+    <path d="M0,0 L-121.6,121.6 A172,172 0 0,1 -172,0 Z" fill="#f7b731"/>
+    <path d="M0,0 L-172,0 A172,172 0 0,1 -121.6,-121.6 Z" fill="#9b1b30"/>
+    <path d="M0,0 L-121.6,-121.6 A172,172 0 0,1 0,-172 Z" fill="#fa8231"/>
+    <!-- Slice dividers -->
+    <g stroke="#fff2be" stroke-width="3" opacity="0.65">
+      <line x1="0" y1="0" x2="0" y2="-172"/>
+      <line x1="0" y1="0" x2="121.6" y2="-121.6"/>
+      <line x1="0" y1="0" x2="172" y2="0"/>
+      <line x1="0" y1="0" x2="121.6" y2="121.6"/>
+      <line x1="0" y1="0" x2="0" y2="172"/>
+      <line x1="0" y1="0" x2="-121.6" y2="121.6"/>
+      <line x1="0" y1="0" x2="-172" y2="0"/>
+      <line x1="0" y1="0" x2="-121.6" y2="-121.6"/>
+    </g>
+  </g>
+
+  <!-- Rim marquee lights -->
+  <g fill="#fff8d6">
+    <circle cx="256" cy="78" r="7"/>
+    <circle cx="349" cy="103" r="7"/>
+    <circle cx="417" cy="171" r="7"/>
+    <circle cx="442" cy="264" r="7"/>
+    <circle cx="417" cy="357" r="7"/>
+    <circle cx="349" cy="425" r="7"/>
+    <circle cx="256" cy="450" r="7"/>
+    <circle cx="163" cy="425" r="7"/>
+    <circle cx="95" cy="357" r="7"/>
+    <circle cx="70" cy="264" r="7"/>
+    <circle cx="95" cy="171" r="7"/>
+    <circle cx="163" cy="103" r="7"/>
+  </g>
+
+  <!-- Center golden hub -->
+  <circle cx="256" cy="264" r="56" fill="url(#gold)"/>
+  <circle cx="256" cy="264" r="46" fill="url(#hub)"/>
+  <!-- Star in center -->
+  <polygon points="256,232 265,253 288,255 270,269 276,292 256,279 236,292 242,269 224,255 247,253" fill="#fff4c2"/>
+
+  <!-- Top pointer -->
+  <path d="M256,124 L228,54 Q256,36 284,54 Z" fill="url(#gold)" stroke="#5b2800" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="256" cy="68" r="10" fill="#d92038"/>
+</svg>

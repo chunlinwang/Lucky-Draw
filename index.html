@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>幸运大转盘 · 庆典抽奖</title>
+
+  <!-- PWA & Tablet Fullscreen Meta -->
+  <meta name="theme-color" content="#320610" />
+  <meta name="description" content="适用于 iPad 与 Android 平板的庆典轮盘抽奖应用，支持多语言、自定义奖项、权重概率、库存管理与离线运行。" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="幸运大转盘" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Ambient Festive Background -->
+  <div class="stage-bg" aria-hidden="true">
+    <div class="stage-rays"></div>
+    <div class="stage-vignette"></div>
+    <div class="stage-sparkles"></div>
+  </div>
+
+  <!-- Confetti Layer -->
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main App Shell -->
+  <div class="app-shell">
+    <!-- Header Bar -->
+    <header class="top-bar">
+      <div class="brand-area">
+        <div class="brand-badge" aria-hidden="true">🎊</div>
+        <div class="brand-text">
+          <h1 id="eventTitle" class="event-title">幸运大转盘</h1>
+          <p id="eventSubtitle" class="event-subtitle">庆典盛大抽奖 · 好运连连</p>
+        </div>
+      </div>
+
+      <nav class="top-actions" aria-label="Toolbar">
+        <label class="icon-pill lang-pill" data-i18n-title="languageTitle" title="切换界面语言">
+          <span class="pill-icon" aria-hidden="true">🌐</span>
+          <select id="quickLangSelect" class="lang-select" aria-label="Language"></select>
+        </label>
+        <button id="soundToggleBtn" class="icon-pill" type="button" data-i18n-title="soundTitle" title="音效开关" aria-pressed="true">
+          <span class="pill-icon" id="soundIcon">🔊</span>
+          <span class="pill-label" data-i18n="sound">音效</span>
+        </button>
+        <button id="fullscreenBtn" class="icon-pill" type="button" data-i18n-title="fullscreenTitle" title="全屏显示">
+          <span class="pill-icon">⛶</span>
+          <span class="pill-label" data-i18n="fullscreen">全屏</span>
+        </button>
+        <button id="installBtn" class="icon-pill icon-pill-gold" type="button" data-i18n-title="installTabletTitle" title="安装到 iPad 或安卓平板">
+          <span class="pill-icon">📲</span>
+          <span class="pill-label" data-i18n="installTablet">装到平板</span>
+        </button>
+        <button id="settingsBtn" class="icon-pill icon-pill-primary" type="button" data-i18n-title="settingsTitle" title="奖项与概率设置">
+          <span class="pill-icon">⚙️</span>
+          <span class="pill-label" data-i18n="settings">奖项设置</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="stage-main">
+      <!-- Wheel Stage -->
+      <section class="wheel-section" aria-label="Lucky Wheel">
+        <div class="wheel-frame" id="wheelFrame">
+          <div class="wheel-aura" aria-hidden="true"></div>
+          <canvas id="wheelCanvas" class="wheel-canvas" width="900" height="900"></canvas>
+          <button id="spinBtn" class="spin-center-btn" type="button" data-i18n-aria="spinAria" aria-label="开始抽奖">
+            <span class="spin-btn-top" data-i18n="spinTop">开始</span>
+            <span class="spin-btn-bottom" data-i18n="spinBottom">抽奖</span>
+          </button>
+        </div>
+
+        <div class="stage-status-bar">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="statusText" class="status-text">点击中心按钮或转盘即可开始抽奖</span>
+        </div>
+      </section>
+
+      <!-- Right Info Panel (Prize Pool & Winner History) -->
+      <aside class="info-panel" aria-label="Prizes and History">
+        <div class="panel-tabs" role="tablist">
+          <button class="panel-tab active" data-panel="prizes" role="tab" aria-selected="true" type="button">
+            <span data-i18n="tabPrizes">🎁 奖品池</span>
+            <span id="prizeRemainingBadge" class="tab-badge">0</span>
+          </button>
+          <button class="panel-tab" data-panel="history" role="tab" aria-selected="false" type="button">
+            <span data-i18n="tabHistory">🏆 中奖记录</span>
+            <span id="historyCountBadge" class="tab-badge">0</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Prize Pool -->
+        <div id="prizesPanel" class="panel-body active" role="tabpanel">
+          <div class="panel-summary-row">
+            <span id="poolSummaryText">共 0 个奖项</span>
+            <button id="quickRestockBtn" class="text-action-btn" type="button" data-i18n="quickRestock" data-i18n-title="quickRestockTitle" title="重置所有奖品库存">
+              ↻ 补满库存
+            </button>
+          </div>
+          <ul id="prizeList" class="prize-pool-list"></ul>
+        </div>
+
+        <!-- Tab 2: History -->
+        <div id="historyPanel" class="panel-body" role="tabpanel">
+          <div class="panel-summary-row">
+            <span id="historySummaryText">累计抽奖 0 次</span>
+            <div class="history-tools">
+              <button id="exportCsvBtn" class="text-action-btn" type="button" data-i18n="exportCsv">⬇ 导出CSV</button>
+              <button id="clearHistoryBtn" class="text-action-btn danger" type="button" data-i18n="clearHistory">🗑 清空</button>
+            </div>
+          </div>
+          <ul id="historyList" class="history-list"></ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Winner Celebration Modal -->
+  <div id="winnerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="winnerPrizeName">
+    <div class="winner-card">
+      <div class="winner-sunburst" aria-hidden="true"></div>
+      <div class="winner-ribbon" id="winnerRibbon">🎉 恭喜中奖 🎉</div>
+      <div class="winner-emoji" id="winnerEmoji">🎁</div>
+      <h2 class="winner-title" id="winnerPrizeName">一等奖</h2>
+      <p class="winner-meta" id="winnerMeta">剩余库存：1 件</p>
+      <div class="winner-actions">
+        <button id="winnerContinueBtn" class="gold-cta-btn" type="button" data-i18n="winnerContinue">继续抽奖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN Lock Modal -->
+  <div id="pinModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+    <div class="dialog-card pin-card">
+      <div class="dialog-header">
+        <h2 id="pinModalTitle" data-i18n="pinTitle">🔒 输入管理密码</h2>
+        <button class="close-btn" data-close-modal="pinModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="dialog-hint" data-i18n="pinHint">请输入 4 位管理密码以进入奖项设置</p>
+      <div class="pin-dots" id="pinDots">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <p id="pinError" class="pin-error" aria-live="polite"></p>
+      <div class="pin-keypad" id="pinKeypad">
+        <button type="button" data-digit="1">1</button>
+        <button type="button" data-digit="2">2</button>
+        <button type="button" data-digit="3">3</button>
+        <button type="button" data-digit="4">4</button>
+        <button type="button" data-digit="5">5</button>
+        <button type="button" data-digit="6">6</button>
+        <button type="button" data-digit="7">7</button>
+        <button type="button" data-digit="8">8</button>
+        <button type="button" data-digit="9">9</button>
+        <button type="button" data-action="clear" class="key-muted" data-i18n="pinClear">清空</button>
+        <button type="button" data-digit="0">0</button>
+        <button type="button" data-action="back" class="key-muted">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="dialog-card settings-card">
+      <div class="dialog-header">
+        <h2 id="settingsModalTitle" data-i18n="settingsModalTitle">⚙️ 抽奖配置与奖项管理</h2>
+        <button class="close-btn" data-close-modal="settingsModal" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="settings-tabs" role="tablist">
+        <button class="settings-tab active" data-stab="prizes" type="button" data-i18n="stabPrizes">🎁 奖项与库存</button>
+        <button class="settings-tab" data-stab="event" type="button" data-i18n="stabEvent">🎨 活动与显示</button>
+        <button class="settings-tab" data-stab="data" type="button" data-i18n="stabData">🔐 密码与数据</button>
+      </div>
+
+      <div class="settings-content">
+        <!-- Tab 1: Prizes Editor -->
+        <div id="stab-prizes" class="stab-pane active">
+          <div class="editor-toolbar">
+            <div class="editor-toolbar-left">
+              <span class="toolbar-note" data-i18n="editorNote">权重越高，中奖概率越大；库存为 0 时将自动跳过。</span>
+            </div>
+            <div class="editor-toolbar-right">
+              <button id="restockAllBtn" class="btn-secondary" type="button" data-i18n="restockAll">↻ 全部补满库存</button>
+              <button id="addPrizeBtn" class="btn-gold" type="button" data-i18n="addPrize">＋ 添加奖项</button>
+            </div>
+          </div>
+
+          <div id="prizeEditorList" class="prize-editor-list"></div>
+        </div>
+
+        <!-- Tab 2: Event & Display -->
+        <div id="stab-event" class="stab-pane">
+          <div class="form-grid">
+            <label class="form-field">
+              <span data-i18n="labelLanguage">界面语言 / Language</span>
+              <select id="selectLanguage"></select>
+            </label>
+            <label class="form-field">
+              <span data-i18n="labelEventTitle">活动主标题</span>
+              <input id="inputTitle" type="text" maxlength="28" data-i18n-placeholder="placeholderEventTitle" placeholder="例如：2026 年度盛典抽奖" />
+            </label>
+            <label class="form-field">
+              <span data-i18n="labelEventSubtitle">活动副标题</span>
+              <input id="inputSubtitle" type="text" maxlength="44" data-i18n-placeholder="placeholderEventSubtitle" placeholder="例如：好运连连 · 百分百惊喜" />
+            </label>
+            <label class="form-field">
+              <span data-i18n="labelSpinDuration">转盘转动时长</span>
+              <select id="selectSpinDuration">
+                <option value="4200" data-i18n="durationFast">快速节奏（约 4.2 秒）</option>
+                <option value="5800" data-i18n="durationStandard">标准庆典（约 5.8 秒 · 推荐）</option>
+                <option value="7600" data-i18n="durationSlow">紧张悬念（约 7.6 秒）</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span data-i18n="labelOutOfStockMode">已抽完奖项在转盘上的显示方式</span>
+              <select id="selectOutOfStockMode">
+                <option value="dim" data-i18n="outOfStockDim">保留扇区但变灰标记“已抽完”</option>
+                <option value="hide" data-i18n="outOfStockHide">自动从转盘隐藏，只显示有库存奖项</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <div>
+                <strong data-i18n="toggleShowProbTitle">主界面显示中奖概率</strong>
+                <small data-i18n="toggleShowProbDesc">关闭时仅在设置页显示概率，适合现场面向观众抽奖</small>
+              </div>
+              <input id="toggleShowProbability" type="checkbox" />
+            </label>
+            <label class="toggle-row">
+              <div>
+                <strong data-i18n="toggleCelebrationTitle">开启庆祝礼花与欢呼音效</strong>
+                <small data-i18n="toggleCelebrationDesc">中奖时触发漫天礼花特效（“非奖品/谢谢参与”自动跳过）</small>
+              </div>
+              <input id="toggleCelebration" type="checkbox" />
+            </label>
+          </div>
+
+          <div class="preset-section">
+            <h3 data-i18n="presetSectionTitle">一键套用场景模板</h3>
+            <div class="preset-grid">
+              <button class="preset-card" data-preset="gala" type="button">
+                <strong data-i18n="presetGalaName">🎊 年会庆典模板</strong>
+                <span data-i18n="presetGalaDesc">特等奖/一二三等奖 + 幸运奖，带严谨库存控制</span>
+              </button>
+              <button class="preset-card" data-preset="mall" type="button">
+                <strong data-i18n="presetMallName">🛍️ 商场促销模板</strong>
+                <span data-i18n="presetMallDesc">免单大奖、满减券、饮品券与谢谢参与</span>
+              </button>
+              <button class="preset-card" data-preset="party" type="button">
+                <strong data-i18n="presetPartyName">🎉 派对聚会模板</strong>
+                <span data-i18n="presetPartyDesc">不限库存的趣味互动大转盘</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Security & Backup -->
+        <div id="stab-data" class="stab-pane">
+          <div class="security-box">
+            <h3 data-i18n="pinSectionTitle">🔒 设置页防误触密码锁</h3>
+            <p class="dialog-hint" data-i18n="pinSectionDesc">开启后，现场观众点击“奖项设置”需要输入 4 位数字密码，防止误改概率或库存。</p>
+            <div class="pin-config-row">
+              <label class="toggle-inline">
+                <input id="togglePinLock" type="checkbox" />
+                <span data-i18n="togglePinLabel">启用 4 位密码保护</span>
+              </label>
+              <input id="inputPinCode" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" data-i18n-placeholder="pinPlaceholder" placeholder="输入4位数字，如 1234" class="pin-input" />
+            </div>
+          </div>
+
+          <div class="security-box">
+            <h3 data-i18n="backupSectionTitle">💾 配置备份与迁移</h3>
+            <p class="dialog-hint" data-i18n="backupSectionDesc">在电脑上配好奖项后，可导出 JSON 文件并在 iPad 或安卓平板上导入。</p>
+            <div class="backup-actions">
+              <button id="exportJsonBtn" class="btn-secondary" type="button" data-i18n="exportJson">⬆ 导出配置文件 (JSON)</button>
+              <label class="btn-secondary file-upload-btn">
+                <span data-i18n="importJson">⬇ 导入配置文件 (JSON)</span>
+                <input id="importJsonInput" type="file" accept="application/json,.json" hidden />
+              </label>
+              <button id="resetAllBtn" class="btn-danger" type="button" data-i18n="resetAll">⚠️ 恢复出厂默认</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <span class="footer-tip" data-i18n="footerTip">所有修改会自动保存在本机，支持离线使用</span>
+        <button id="saveSettingsBtn" class="gold-cta-btn compact" type="button" data-i18n="saveAndApply">完成并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install to Tablet Guide Modal -->
+  <div id="installModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="dialog-card install-card">
+      <div class="dialog-header">
+        <h2 id="installModalTitle" data-i18n="installTitle">📲 安装到 iPad / Android 平板</h2>
+        <button class="close-btn" data-close-modal="installModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="install-content">
+        <div id="nativeInstallBanner" class="native-install-banner hidden">
+          <div>
+            <strong data-i18n="nativeInstallTitle">当前设备支持一键安装！</strong>
+            <p data-i18n="nativeInstallDesc">点击按钮即可作为独立全屏 App 添加到平板桌面。</p>
+          </div>
+          <button id="triggerNativeInstallBtn" class="btn-gold" type="button" data-i18n="nativeInstallBtn">立即安装 App</button>
+        </div>
+
+        <div class="install-steps-grid">
+          <div class="install-guide-box">
+            <h3 data-i18n="ipadGuideTitle">🍎 iPad 安装步骤（Safari 浏览器）</h3>
+            <ol id="ipadInstallSteps"></ol>
+          </div>
+
+          <div class="install-guide-box">
+            <h3 data-i18n="androidGuideTitle">🤖 Android 平板安装步骤（Chrome 浏览器）</h3>
+            <ol id="androidInstallSteps"></ol>
+          </div>
+        </div>
+
+        <p class="install-tip" data-i18n="installTip">💡 提示：建议通过 HTTPS 链接（如部署到免费静态托管 Cloudflare Pages / Vercel / GitHub Pages）打开一次，即可自动缓存实现 100% 离线抽奖。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

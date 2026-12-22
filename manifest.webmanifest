@@ -1,0 +1,25 @@
+{
+  "name": "幸运大转盘 - 庆典抽奖",
+  "short_name": "幸运大转盘",
+  "description": "适用于 iPad 与 Android 平板的庆典轮盘抽奖应用，支持自定义奖项、权重概率、库存管理与离线运行。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1c0308",
+  "theme_color": "#320610",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
