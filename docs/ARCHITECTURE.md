@@ -54,8 +54,8 @@ flowchart TD
   "outOfStockMode": "dim",
   "showProbabilityOnMain": false,
   "celebrationEnabled": true,
-  "pinEnabled": false,
-  "pinCode": "1234",
+  "adminUsername": "admin",
+  "adminPassword": "1234",
   "prizes": [
     {
       "id": "p_abc123",
@@ -87,6 +87,7 @@ flowchart TD
 - `stock` / `totalStock`：若用户输入剩余库存大于总库存，自动抬升 `totalStock`；反之调小 `totalStock` 时自动钳制 `stock`。
 - `history`：倒序存储（最新在前），上限 500 条以防 `localStorage` 溢出。
 - 旋转期间锁定抽奖按钮、设置入口与补满库存按钮，且在停稳后再扣减库存，防止动画中途刷新导致库存误扣。
+- **权限隔离**：管理员登录状态保存在 `sessionStorage['lucky_wheel_admin_session_v1']`（页面关闭自动登出），通过 `body.is-admin` 控制 `.admin-only`（设置按钮、退出按钮、奖品池与中奖记录侧边栏）与 `.guest-only`（管理员登录按钮）显隐；未登录时单栏居中放大转盘并隐藏库存细节。
 
 ---
 

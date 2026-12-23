@@ -9,7 +9,7 @@
  */
 
 /** 缓存命名空间版本号（升级版本会在 activate 阶段自动清理旧缓存） */
-const CACHE_NAME = 'lucky-wheel-festive-v2';
+const CACHE_NAME = 'lucky-wheel-festive-v3';
 
 /** 首次安装时预缓存的核心静态资源清单 */
 const ASSETS = [

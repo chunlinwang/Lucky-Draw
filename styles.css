@@ -239,6 +239,38 @@ body {
   background: linear-gradient(135deg, #ffe082, #e59b25);
 }
 
+.icon-pill-danger {
+  border-color: rgba(255, 118, 130, 0.45);
+  color: #ffb8bf;
+}
+
+.icon-pill-danger:hover {
+  background: rgba(220, 32, 56, 0.34);
+  border-color: rgba(255, 135, 146, 0.75);
+}
+
+/* Admin vs Public Audience Visibility */
+body:not(.is-admin) .admin-only {
+  display: none !important;
+}
+
+body.is-admin .guest-only {
+  display: none !important;
+}
+
+body:not(.is-admin) .stage-rays {
+  left: 50%;
+}
+
+body:not(.is-admin) .stage-main {
+  grid-template-columns: 1fr;
+}
+
+body:not(.is-admin) .wheel-frame {
+  width: min(78vh, 84vw, 720px);
+  height: min(78vh, 84vw, 720px);
+}
+
 .pill-icon {
   font-size: 16px;
   line-height: 1;
@@ -866,6 +898,11 @@ body {
   padding: 0 24px;
 }
 
+.gold-cta-btn.full-width {
+  width: 100%;
+  min-height: 48px;
+}
+
 /* Generic Dialog Card */
 .dialog-card {
   width: min(860px, 95vw);
@@ -881,9 +918,19 @@ body {
   -webkit-user-select: text;
 }
 
-.pin-card {
-  width: min(380px, 92vw);
-  padding-bottom: 24px;
+.admin-login-card {
+  width: min(420px, 92vw);
+}
+
+.admin-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px 24px;
+}
+
+.admin-cred-grid {
+  margin-bottom: 0;
 }
 
 .install-card {
@@ -1476,6 +1523,15 @@ body {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 1.35fr) minmax(210px, 0.72fr);
     gap: 14px;
+  }
+
+  body:not(.is-admin) .stage-main {
+    grid-template-rows: 1fr;
+  }
+
+  body:not(.is-admin) .wheel-frame {
+    width: min(72vh, 90vw, 660px);
+    height: min(72vh, 90vw, 660px);
   }
 
   .stage-rays {

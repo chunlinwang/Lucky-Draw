@@ -61,9 +61,17 @@
           <span class="pill-icon">📲</span>
           <span class="pill-label" data-i18n="installTablet">装到平板</span>
         </button>
-        <button id="settingsBtn" class="icon-pill icon-pill-primary" type="button" data-i18n-title="settingsTitle" title="奖项与概率设置">
+        <button id="adminLoginBtn" class="icon-pill guest-only" type="button" data-i18n-title="adminLoginTitle" title="管理员登录">
+          <span class="pill-icon">🔐</span>
+          <span class="pill-label" data-i18n="adminLogin">管理员</span>
+        </button>
+        <button id="settingsBtn" class="icon-pill icon-pill-primary admin-only" type="button" data-i18n-title="settingsTitle" title="奖项与概率设置">
           <span class="pill-icon">⚙️</span>
           <span class="pill-label" data-i18n="settings">奖项设置</span>
+        </button>
+        <button id="adminLogoutBtn" class="icon-pill icon-pill-danger admin-only" type="button" data-i18n-title="adminLogoutTitle" title="退出管理员模式">
+          <span class="pill-icon">🔓</span>
+          <span class="pill-label" data-i18n="adminLogout">退出管理</span>
         </button>
       </nav>
     </header>
@@ -87,8 +95,8 @@
         </div>
       </section>
 
-      <!-- Right Info Panel (Prize Pool & Winner History) -->
-      <aside class="info-panel" aria-label="Prizes and History">
+      <!-- Right Info Panel (Prize Pool & Winner History — Admin Only) -->
+      <aside class="info-panel admin-only" aria-label="Prizes and History">
         <div class="panel-tabs" role="tablist">
           <button class="panel-tab active" data-panel="prizes" role="tab" aria-selected="true" type="button">
             <span data-i18n="tabPrizes">🎁 奖品池</span>
@@ -140,32 +148,26 @@
     </div>
   </div>
 
-  <!-- PIN Lock Modal -->
-  <div id="pinModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
-    <div class="dialog-card pin-card">
+  <!-- Admin Login Modal -->
+  <div id="adminLoginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="dialog-card admin-login-card">
       <div class="dialog-header">
-        <h2 id="pinModalTitle" data-i18n="pinTitle">🔒 输入管理密码</h2>
-        <button class="close-btn" data-close-modal="pinModal" type="button" aria-label="Close">✕</button>
+        <h2 id="adminModalTitle" data-i18n="adminModalTitle">🔐 管理员登录</h2>
+        <button class="close-btn" data-close-modal="adminLoginModal" type="button" aria-label="Close">✕</button>
       </div>
-      <p class="dialog-hint" data-i18n="pinHint">请输入 4 位管理密码以进入奖项设置</p>
-      <div class="pin-dots" id="pinDots">
-        <span></span><span></span><span></span><span></span>
-      </div>
-      <p id="pinError" class="pin-error" aria-live="polite"></p>
-      <div class="pin-keypad" id="pinKeypad">
-        <button type="button" data-digit="1">1</button>
-        <button type="button" data-digit="2">2</button>
-        <button type="button" data-digit="3">3</button>
-        <button type="button" data-digit="4">4</button>
-        <button type="button" data-digit="5">5</button>
-        <button type="button" data-digit="6">6</button>
-        <button type="button" data-digit="7">7</button>
-        <button type="button" data-digit="8">8</button>
-        <button type="button" data-digit="9">9</button>
-        <button type="button" data-action="clear" class="key-muted" data-i18n="pinClear">清空</button>
-        <button type="button" data-digit="0">0</button>
-        <button type="button" data-action="back" class="key-muted">⌫</button>
-      </div>
+      <p class="dialog-hint" data-i18n="adminModalHint">仅管理员登录后可查看奖品池、中奖记录并进入奖项设置</p>
+      <form id="adminLoginForm" class="admin-login-form" autocomplete="off">
+        <label class="form-field">
+          <span data-i18n="adminUsernameLabel">管理员账号</span>
+          <input id="adminLoginUsername" type="text" required autocomplete="username" data-i18n-placeholder="adminUsernamePlaceholder" placeholder="请输入管理员账号" />
+        </label>
+        <label class="form-field">
+          <span data-i18n="adminPasswordLabel">管理员密码</span>
+          <input id="adminLoginPassword" type="password" required autocomplete="current-password" data-i18n-placeholder="adminPasswordPlaceholder" placeholder="请输入管理员密码" />
+        </label>
+        <p id="adminLoginError" class="pin-error" aria-live="polite"></p>
+        <button id="adminLoginSubmitBtn" class="gold-cta-btn compact full-width" type="submit" data-i18n="adminLoginSubmit">登录管理后台</button>
+      </form>
     </div>
   </div>
 
@@ -270,14 +272,17 @@
         <!-- Tab 3: Security & Backup -->
         <div id="stab-data" class="stab-pane">
           <div class="security-box">
-            <h3 data-i18n="pinSectionTitle">🔒 设置页防误触密码锁</h3>
-            <p class="dialog-hint" data-i18n="pinSectionDesc">开启后，现场观众点击“奖项设置”需要输入 4 位数字密码，防止误改概率或库存。</p>
-            <div class="pin-config-row">
-              <label class="toggle-inline">
-                <input id="togglePinLock" type="checkbox" />
-                <span data-i18n="togglePinLabel">启用 4 位密码保护</span>
+            <h3 data-i18n="adminSectionTitle">🔐 管理员账号与密码设置</h3>
+            <p class="dialog-hint" data-i18n="adminSectionDesc">奖项设置按钮、奖品池与中奖记录仅在管理员登录后可见。可在此修改登录账号与密码。</p>
+            <div class="form-grid admin-cred-grid">
+              <label class="form-field">
+                <span data-i18n="adminNewUserLabel">管理员账号</span>
+                <input id="inputAdminUsername" type="text" maxlength="24" autocomplete="off" />
               </label>
-              <input id="inputPinCode" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" data-i18n-placeholder="pinPlaceholder" placeholder="输入4位数字，如 1234" class="pin-input" />
+              <label class="form-field">
+                <span data-i18n="adminNewPassLabel">管理员密码（至少 4 位）</span>
+                <input id="inputAdminPassword" type="password" maxlength="32" autocomplete="new-password" />
+              </label>
             </div>
           </div>
 

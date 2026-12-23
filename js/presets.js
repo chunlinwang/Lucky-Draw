@@ -43,8 +43,8 @@ import { LOCALIZED_PRESETS, detectDefaultLanguage, normalizeLanguage } from './i
  * @property {'dim' | 'hide'} outOfStockMode 库存归 0 奖项在转盘上的显示模式（变灰或隐藏）
  * @property {boolean} showProbabilityOnMain 是否在主界面奖品池展示实时概率
  * @property {boolean} celebrationEnabled 是否在中奖时播放漫天礼花特效
- * @property {boolean} pinEnabled 是否开启设置页 4 位数字密码锁
- * @property {string} pinCode 4 位数字密码
+ * @property {string} adminUsername 管理员登录账号（默认 `'admin'`）
+ * @property {string} adminPassword 管理员登录密码（默认 `'1234'`）
  * @property {Prize[]} prizes 奖项列表
  * @property {HistoryEntry[]} history 中奖历史记录（倒序，最新在前，最多保留 500 条）
  */
@@ -174,8 +174,8 @@ export function createDefaultState(lang) {
     outOfStockMode: 'dim',
     showProbabilityOnMain: false,
     celebrationEnabled: true,
-    pinEnabled: false,
-    pinCode: '1234',
+    adminUsername: 'admin',
+    adminPassword: '1234',
     prizes: base.prizes,
     history: [],
   };

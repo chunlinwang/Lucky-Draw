@@ -5,7 +5,7 @@
  * 1. 应用状态加载、校验与 `localStorage` 持久化；
  * 2. 多语言 DOM 绑定与即时切换（顶部快捷栏 + 设置页双向同步）；
  * 3. 权重概率计算、库存过滤与单次抽奖流程编排（转盘动画 → 扣减库存 → 记录历史 → 庆祝弹窗）；
- * 4. 奖项配置编辑器（增删改、排序、权重与库存实时联动）、场景模板切换、4 位 PIN 锁；
+ * 4. 奖项配置编辑器（增删改、排序、权重与库存实时联动）、场景模板切换与管理员登录权限控制；
  * 5. 中奖记录 CSV 导出（带 UTF-8 BOM）、JSON 配置备份/导入、PWA 安装事件及 Service Worker 注册。
  */
 
@@ -29,6 +29,8 @@ import { LuckyWheel } from './wheel.js';
 
 /** `localStorage` 持久化存储键名 */
 const STORAGE_KEY = 'lucky_wheel_festive_v1';
+/** `sessionStorage` 管理员登录态键名（关闭标签页/App 后自动退出管理员模式） */
+const ADMIN_SESSION_KEY = 'lucky_wheel_admin_session_v1';
 
 /* ==========================================================================
    1. 状态加载与持久化
@@ -50,6 +52,8 @@ function loadState() {
       ...defaults,
       ...parsed,
       language,
+      adminUsername: String(parsed.adminUsername || 'admin').trim() || 'admin',
+      adminPassword: String(parsed.adminPassword || parsed.pinCode || '1234'),
       prizes: Array.isArray(parsed.prizes) && parsed.prizes.length > 0
         ? parsed.prizes.map((p, idx) => ({
             id: p.id || uid(),
@@ -74,8 +78,14 @@ function loadState() {
 let state = loadState();
 /** @type {BeforeInstallPromptEvent | null} 浏览器原生 PWA 安装提示事件缓存（Chrome/Edge） */
 let deferredInstallPrompt = null;
-/** @type {string} PIN 密码弹窗当前已输入的数字缓冲 */
-let pinBuffer = '';
+/** @type {boolean} 当前是否已登录管理员（未登录时隐藏设置按钮、奖品池与中奖记录） */
+let isAdminLoggedIn = (() => {
+  try {
+    return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
 
 /**
  * 便捷翻译函数：使用当前 `state.language` 查询文案并插值。
@@ -109,7 +119,9 @@ const els = {
   soundIcon: $('soundIcon'),
   fullscreenBtn: $('fullscreenBtn'),
   installBtn: $('installBtn'),
+  adminLoginBtn: $('adminLoginBtn'),
   settingsBtn: $('settingsBtn'),
+  adminLogoutBtn: $('adminLogoutBtn'),
   wheelFrame: $('wheelFrame'),
   wheelCanvas: $('wheelCanvas'),
   spinBtn: $('spinBtn'),
@@ -135,11 +147,12 @@ const els = {
   winnerMeta: $('winnerMeta'),
   winnerContinueBtn: $('winnerContinueBtn'),
 
-  // 4 位 PIN 密码锁弹窗
-  pinModal: $('pinModal'),
-  pinDots: $('pinDots'),
-  pinError: $('pinError'),
-  pinKeypad: $('pinKeypad'),
+  // 管理员登录弹窗
+  adminLoginModal: $('adminLoginModal'),
+  adminLoginForm: $('adminLoginForm'),
+  adminLoginUsername: $('adminLoginUsername'),
+  adminLoginPassword: $('adminLoginPassword'),
+  adminLoginError: $('adminLoginError'),
 
   // 奖项与活动设置弹窗
   settingsModal: $('settingsModal'),
@@ -153,8 +166,8 @@ const els = {
   selectOutOfStockMode: $('selectOutOfStockMode'),
   toggleShowProbability: $('toggleShowProbability'),
   toggleCelebration: $('toggleCelebration'),
-  togglePinLock: $('togglePinLock'),
-  inputPinCode: $('inputPinCode'),
+  inputAdminUsername: $('inputAdminUsername'),
+  inputAdminPassword: $('inputAdminPassword'),
   exportJsonBtn: $('exportJsonBtn'),
   importJsonInput: $('importJsonInput'),
   resetAllBtn: $('resetAllBtn'),
@@ -411,7 +424,7 @@ function renderAll() {
     els.statusText.textContent = tr('statusEmpty');
   } else {
     els.statusDot.className = 'status-dot';
-    els.statusText.textContent = limitedRemaining > 0
+    els.statusText.textContent = isAdminLoggedIn && limitedRemaining > 0
       ? tr('statusReadyLimited', { count: limitedRemaining })
       : tr('statusReady');
   }
@@ -588,6 +601,8 @@ function showWinnerModal(prize) {
 
   if (prize.unlimited) {
     els.winnerMeta.textContent = isConsolation ? tr('winnerMetaConsolation') : tr('winnerMetaUnlimited');
+  } else if (!isAdminLoggedIn) {
+    els.winnerMeta.textContent = isConsolation ? tr('winnerMetaConsolation') : tr('winnerMetaPublic');
   } else {
     els.winnerMeta.textContent = prize.stock > 0
       ? tr('winnerMetaStock', { stock: prize.stock, total: prize.totalStock })
@@ -607,8 +622,51 @@ function showWinnerModal(prize) {
 }
 
 /* ==========================================================================
-   7. 弹窗管理、设置编辑器与 PIN 密码锁
+   7. 弹窗管理、管理员登录权限与设置编辑器
    ========================================================================== */
+
+/**
+ * 同步管理员登录态至 DOM 类名与 `sessionStorage`，并在布局切换后重算轮盘画布尺寸。
+ * - 已登录（`body.is-admin`）：显示「⚙️ 奖项设置」「🔓 退出管理」及右侧「奖品池 / 中奖记录」；
+ * - 未登录（观众视图）：隐藏上述管理元素，转盘自动居中放大。
+ *
+ * @param {boolean} loggedIn
+ */
+function setAdminSession(loggedIn) {
+  isAdminLoggedIn = Boolean(loggedIn);
+  try {
+    if (isAdminLoggedIn) {
+      sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+    } else {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    }
+  } catch {
+    // 隐私模式下忽略 sessionStorage 写入异常
+  }
+
+  document.body.classList.toggle('is-admin', isAdminLoggedIn);
+  if (!isAdminLoggedIn) {
+    closeModal('settingsModal');
+  }
+  renderAll();
+  // 等待 CSS 布局（单栏居中 ↔ 双栏带侧边面板）生效后重新适配高 DPI Canvas 分辨率
+  requestAnimationFrame(() => wheel.resize());
+}
+
+/**
+ * 打开管理员登录弹窗，默认预填管理员账号并聚焦密码框。
+ */
+function openAdminLoginModal() {
+  if (wheel.isSpinning) {
+    showToast(tr('toastSpinBusy'));
+    return;
+  }
+  els.adminLoginUsername.value = state.adminUsername || 'admin';
+  els.adminLoginPassword.value = '';
+  els.adminLoginError.textContent = '';
+  openModal('adminLoginModal');
+  setTimeout(() => els.adminLoginPassword.focus(), 60);
+}
 
 /** @param {string} id 弹窗容器元素 ID */
 function openModal(id) {
@@ -629,34 +687,35 @@ document.querySelectorAll('[data-close-modal]').forEach((btn) => {
   btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
 });
 
-['installModal', 'pinModal', 'winnerModal'].forEach((id) => {
+['installModal', 'adminLoginModal', 'winnerModal'].forEach((id) => {
   $(id).addEventListener('click', (e) => {
     if (e.target === $(id)) closeModal(id);
   });
 });
 
 /**
- * 打开设置入口：若旋转中则拦截；若启用了 4 位密码锁则先弹出 PIN 键盘校验。
+ * 打开设置入口：仅管理员登录后允许访问；未登录时重定向至管理员登录弹窗。
  */
 function openSettingsFlow() {
   if (wheel.isSpinning) {
     showToast(tr('toastSpinBusy'));
     return;
   }
-  if (state.pinEnabled && /^\d{4}$/.test(state.pinCode)) {
-    pinBuffer = '';
-    els.pinError.textContent = '';
-    updatePinDots();
-    openModal('pinModal');
-  } else {
-    openSettingsModal();
+  if (!isAdminLoggedIn) {
+    openAdminLoginModal();
+    return;
   }
+  openSettingsModal();
 }
 
 /**
  * 将当前状态回填至设置弹窗表单并打开设置面板。
  */
 function openSettingsModal() {
+  if (!isAdminLoggedIn) {
+    openAdminLoginModal();
+    return;
+  }
   els.selectLanguage.value = state.language;
   els.inputTitle.value = state.title;
   els.inputSubtitle.value = state.subtitle;
@@ -664,8 +723,8 @@ function openSettingsModal() {
   els.selectOutOfStockMode.value = state.outOfStockMode;
   els.toggleShowProbability.checked = state.showProbabilityOnMain;
   els.toggleCelebration.checked = state.celebrationEnabled;
-  els.togglePinLock.checked = state.pinEnabled;
-  els.inputPinCode.value = state.pinCode;
+  els.inputAdminUsername.value = state.adminUsername || 'admin';
+  els.inputAdminPassword.value = state.adminPassword || '1234';
 
   renderPrizeEditor();
   openModal('settingsModal');
@@ -876,7 +935,7 @@ els.selectLanguage.addEventListener('change', (e) => {
 });
 
 /**
- * 校验并应用「活动与显示」及「密码锁」表单配置。
+ * 校验并应用「活动与显示」及「管理员账号密码」表单配置。
  * @returns {boolean} 校验通过并成功保存时返回 true
  */
 function applyFormSettings() {
@@ -888,15 +947,15 @@ function applyFormSettings() {
   state.showProbabilityOnMain = els.toggleShowProbability.checked;
   state.celebrationEnabled = els.toggleCelebration.checked;
 
-  const pinVal = els.inputPinCode.value.replace(/\D/g, '').slice(0, 4);
-  if (els.togglePinLock.checked && pinVal.length !== 4) {
-    showToast(tr('toastPinNeed4'));
+  const newUser = els.inputAdminUsername.value.trim();
+  const newPass = els.inputAdminPassword.value;
+  if (!newUser || newPass.length < 4) {
+    showToast(tr('toastAdminCredInvalid'));
     return false;
   }
-  state.pinEnabled = els.togglePinLock.checked;
-  if (pinVal.length === 4) {
-    state.pinCode = pinVal;
-  }
+  state.adminUsername = newUser;
+  state.adminPassword = newPass;
+
   saveState();
   renderAll();
   return true;
@@ -929,44 +988,20 @@ document.querySelectorAll('[data-preset]').forEach((btn) => {
   });
 });
 
-// PIN 密码输入与校验
-function updatePinDots() {
-  const spans = els.pinDots.querySelectorAll('span');
-  spans.forEach((s, i) => s.classList.toggle('filled', i < pinBuffer.length));
-}
+// 管理员登录表单提交校验
+els.adminLoginForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const enteredUser = els.adminLoginUsername.value.trim();
+  const enteredPass = els.adminLoginPassword.value;
 
-function handlePinInput(digit) {
-  if (pinBuffer.length >= 4) return;
-  pinBuffer += digit;
-  updatePinDots();
-  els.pinError.textContent = '';
-
-  if (pinBuffer.length === 4) {
-    if (pinBuffer === state.pinCode) {
-      closeModal('pinModal');
-      openSettingsModal();
-    } else {
-      els.pinError.textContent = tr('pinError');
-      setTimeout(() => {
-        pinBuffer = '';
-        updatePinDots();
-      }, 320);
-    }
-  }
-}
-
-els.pinKeypad.addEventListener('click', (e) => {
-  const btn = e.target.closest('button');
-  if (!btn) return;
-  if (btn.dataset.digit !== undefined) {
-    handlePinInput(btn.dataset.digit);
-  } else if (btn.dataset.action === 'clear') {
-    pinBuffer = '';
-    els.pinError.textContent = '';
-    updatePinDots();
-  } else if (btn.dataset.action === 'back') {
-    pinBuffer = pinBuffer.slice(0, -1);
-    updatePinDots();
+  if (enteredUser === state.adminUsername && enteredPass === state.adminPassword) {
+    els.adminLoginError.textContent = '';
+    closeModal('adminLoginModal');
+    setAdminSession(true);
+    showToast(tr('toastAdminLoginSuccess'));
+  } else {
+    els.adminLoginError.textContent = tr('adminLoginError');
+    els.adminLoginPassword.select();
   }
 });
 
@@ -1133,22 +1168,27 @@ els.fullscreenBtn.addEventListener('click', () => {
   }
 });
 
+els.adminLoginBtn.addEventListener('click', openAdminLoginModal);
 els.settingsBtn.addEventListener('click', openSettingsFlow);
-els.installBtn.addEventListener('click', () => openModal('installModal'));
-
-// 全局键盘快捷键：Space 抽奖、Enter/Space 关闭中奖弹窗、Esc 关闭模态框、数字键输入 PIN
-window.addEventListener('keydown', (e) => {
-  if (!els.pinModal.classList.contains('hidden')) {
-    if (/^\d$/.test(e.key)) handlePinInput(e.key);
-    else if (e.key === 'Backspace') {
-      pinBuffer = pinBuffer.slice(0, -1);
-      updatePinDots();
-    } else if (e.key === 'Escape') closeModal('pinModal');
+els.adminLogoutBtn.addEventListener('click', () => {
+  if (wheel.isSpinning) {
+    showToast(tr('toastSpinBusy'));
     return;
   }
+  setAdminSession(false);
+  showToast(tr('toastAdminLogout'));
+});
+els.installBtn.addEventListener('click', () => openModal('installModal'));
 
-  const anyModalOpen = !els.settingsModal.classList.contains('hidden') || !els.installModal.classList.contains('hidden');
+// 全局键盘快捷键：Space 抽奖、Enter/Space 关闭中奖弹窗、Esc 关闭模态框
+window.addEventListener('keydown', (e) => {
+  const anyModalOpen =
+    !els.adminLoginModal.classList.contains('hidden') ||
+    !els.settingsModal.classList.contains('hidden') ||
+    !els.installModal.classList.contains('hidden');
+
   if (e.key === 'Escape') {
+    closeModal('adminLoginModal');
     closeModal('winnerModal');
     closeModal('settingsModal');
     closeModal('installModal');
@@ -1207,7 +1247,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// 启动渲染
+// 启动渲染（初始化语言、恢复管理员会话态并同步画布尺寸）
 initLanguageSelectors();
 applyLanguageToDOM();
-renderAll();
+setAdminSession(isAdminLoggedIn);
